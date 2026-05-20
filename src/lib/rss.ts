@@ -3,6 +3,7 @@ import slugify from 'slugify'
 import { prisma } from '@/lib/prisma'
 import * as cheerio from 'cheerio'
 import * as entities from 'entities'
+import { createNotification } from '@/app/actions/notifications'
 
 const parser = new Parser()
 
@@ -320,7 +321,7 @@ export async function fetchAndSaveRSS() {
             $('.singular-content p').each((i, el) => { content += `<p>${$(el).html()}</p>` })
           }
           
-          await prisma.article.create({
+          const newArticle = await prisma.article.create({
             data: {
               title: decodedTitle,
               slug: `${baseSlug}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -333,6 +334,27 @@ export async function fetchAndSaveRSS() {
               createdAt: item.pubDate ? new Date(item.pubDate) : new Date()
             }
           })
+          
+          // Notify users about new high-importance articles (e.g., from "Tin mới nhất")
+          if (feedConfig.category === "Tin mới nhất") {
+            // In a real app, only notify interested users. Here we'll notify all active users
+            // (Limit to top users to avoid massive DB operations for this demo)
+            const activeUsers = await prisma.user.findMany({
+              take: 50, // Notify up to 50 recent users
+              select: { id: true }
+            });
+
+            for (const user of activeUsers) {
+              await createNotification(
+                user.id,
+                "NEW_ARTICLE",
+                "Tin nóng mới nhất",
+                `${newArticle.title}`,
+                `/article/${newArticle.slug}`
+              );
+            }
+          }
+          
           newArticlesCount++
         } catch (dbError) {
           console.error(`DB Error saving article: ${item.title}`, dbError)

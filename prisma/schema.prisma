@@ -26,6 +26,27 @@ model User {
   likes         Like[]
   savedArticles SavedArticle[]
   readingHistory ReadingHistory[]
+  notifications  Notification[]
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  type      String   // NEW_ARTICLE, COMMENT_REPLY
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Tag {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  slug     String    @unique
+  articles Article[]
 }
 
 model Account {
@@ -86,6 +107,8 @@ model Article {
   categoryId  String
   category    Category @relation(fields: [categoryId], references: [id])
   
+  tags        Tag[]
+  
   comments    Comment[]
   likes       Like[]
   savedBy     SavedArticle[]
@@ -107,6 +130,8 @@ model Comment {
   parentId  String?
   parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies   Comment[] @relation("CommentReplies")
+  
+  reactions String?   @db.Text // JSON format: { "👍": { "users": ["userId1", "userId2"] }, ... }
 }
 
 model Like {

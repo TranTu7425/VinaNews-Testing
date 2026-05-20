@@ -6,6 +6,7 @@ import { authOptions } from "@/auth"
 import AuthModal from "@/components/AuthModal"
 import UserMenu from "@/components/UserMenu"
 import SearchInput from "@/components/SearchInput"
+import NotificationBell from "@/components/NotificationBell"
 import { Suspense } from "react"
 import { isAdminEmail } from "@/lib/admin"
 
@@ -45,7 +46,10 @@ export default async function Navbar() {
             </div>
             <div className="flex items-center gap-4 font-bold min-w-[140px] justify-end">
               {session ? (
-                <UserMenu user={session.user || {}} isAdmin={isAdmin} />
+                <div className="flex items-center gap-3">
+                  <NotificationBell />
+                  <UserMenu user={session.user || {}} isAdmin={isAdmin} />
+                </div>
               ) : (
                 <div className="flex items-center gap-4">
                   <AuthModal initialMode="login">

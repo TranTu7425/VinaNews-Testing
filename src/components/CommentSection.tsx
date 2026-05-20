@@ -1,17 +1,25 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, memo } from "react";
+import { useState, useEffect, useCallback, memo } from "react";
 import { useSession } from "next-auth/react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { MessageSquare, Reply, Send } from "lucide-react";
+import { MessageSquare, Reply, Send, Smile } from "lucide-react";
+
+const EMOJI_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "😠"];
 
 interface User {
   id: string;
   name: string | null;
   image: string | null;
+}
+
+interface Reaction {
+  emoji: string;
+  count: number;
+  userReacted: boolean;
 }
 
 interface Comment {
@@ -20,11 +28,142 @@ interface Comment {
   createdAt: string;
   user: User;
   replies?: Comment[];
+  reactions?: Record<string, Reaction>;
 }
 
 interface CommentSectionProps {
   articleId: string;
 }
+
+interface CommentItemProps {
+  comment: Comment;
+  isReply?: boolean;
+  replyTo: string | null;
+  replyContents: Record<string, string>;
+  loading: boolean;
+  onReplyToggle: (id: string) => void;
+  onReplyContentChange: (id: string, content: string) => void;
+  onReplySubmit: (id: string) => void;
+  onReactionAdd: (commentId: string, emoji: string) => void;
+}
+
+const CommentItem = memo(({
+  comment,
+  isReply = false,
+  replyTo,
+  replyContents,
+  loading,
+  onReplyToggle,
+  onReplyContentChange,
+  onReplySubmit,
+  onReactionAdd
+}: CommentItemProps) => {
+  const replyContent = replyContents[comment.id] || "";
+  const [showReactionPicker, setShowReactionPicker] = useState(false);
+
+  return (
+    <div className={`flex gap-4 ${isReply ? "mt-4 ml-12" : "mt-8"}`}>
+      <Avatar className={isReply ? "h-8 w-8" : "h-10 w-10"}>
+        <AvatarImage src={comment.user.image || ""} />
+        <AvatarFallback>{comment.user.name?.substring(0, 2).toUpperCase() || "VN"}</AvatarFallback>
+      </Avatar>
+      <div className="flex-grow">
+        <div className="bg-gray-50 p-4 rounded-2xl">
+          <p className="text-sm font-bold text-gray-900 mb-1">{comment.user.name}</p>
+          <p className="text-sm text-gray-700 whitespace-pre-wrap">{comment.content}</p>
+        </div>
+        <div className="flex items-center gap-4 mt-2 ml-2">
+          <span className="text-xs text-gray-400">
+            {new Date(comment.createdAt).toLocaleString("vi-VN")}
+          </span>
+          <div className="relative">
+            <button
+              onClick={() => setShowReactionPicker(!showReactionPicker)}
+              className="text-xs font-bold text-gray-500 hover:text-red-600 flex items-center gap-1"
+            >
+              <Smile size={12} />
+              React
+            </button>
+            {showReactionPicker && (
+              <div className="absolute top-full left-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg p-2 z-10 flex gap-1">
+                {EMOJI_REACTIONS.map(emoji => (
+                  <button
+                    key={emoji}
+                    onClick={() => {
+                      onReactionAdd(comment.id, emoji);
+                      setShowReactionPicker(false);
+                    }}
+                    className="text-lg hover:scale-125 transition-transform"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <button
+            onClick={() => onReplyToggle(comment.id)}
+            className="text-xs font-bold text-gray-500 hover:text-red-600 flex items-center gap-1"
+          >
+            <Reply size={12} />
+            Trả lời
+          </button>
+        </div>
+
+        {comment.reactions && Object.entries(comment.reactions).length > 0 && (
+          <div className="flex gap-2 mt-3 ml-2 flex-wrap">
+            {Object.entries(comment.reactions).map(([emoji, reaction]) => (
+              <button
+                key={emoji}
+                onClick={() => onReactionAdd(comment.id, emoji)}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs transition-colors ${
+                  reaction.userReacted
+                    ? "bg-red-100 text-red-600 border border-red-300"
+                    : "bg-gray-100 text-gray-600 hover:bg-gray-200 border border-gray-300"
+                }`}
+              >
+                <span>{emoji}</span>
+                <span className="font-semibold">{reaction.count}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {replyTo === comment.id && (
+          <div className="mt-4 ml-2 space-y-3">
+            <Textarea
+              placeholder="Viết câu trả lời..."
+              value={replyContent}
+              onChange={(e) => onReplyContentChange(comment.id, e.target.value)}
+              className="min-h-[80px] rounded-xl"
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={() => onReplyToggle(comment.id)}>Hủy</Button>
+              <Button size="sm" onClick={() => onReplySubmit(comment.id)} disabled={loading}>
+                Gửi trả lời
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {comment.replies && comment.replies.map((reply) => (
+          <CommentItem
+            key={reply.id}
+            comment={reply}
+            isReply
+            replyTo={replyTo}
+            replyContents={replyContents}
+            loading={loading}
+            onReplyToggle={onReplyToggle}
+            onReplyContentChange={onReplyContentChange}
+            onReplySubmit={onReplySubmit}
+            onReactionAdd={onReactionAdd}
+          />
+        ))}
+      </div>
+    </div>
+  );
+});
 
 export default function CommentSection({ articleId }: CommentSectionProps) {
   const { data: session } = useSession();
@@ -125,12 +264,20 @@ export default function CommentSection({ articleId }: CommentSectionProps) {
       }
 
       if (data.id) {
-        setComments(comments.map(c => {
-          if (c.id === parentId) {
-            return { ...c, replies: [...(c.replies || []), data] };
-          }
-          return c;
-        }));
+        // Recursive function để update nested replies
+        const updateCommentTree = (commentList: Comment[]): Comment[] => {
+          return commentList.map(c => {
+            if (c.id === parentId) {
+              return { ...c, replies: [...(c.replies || []), data] };
+            }
+            if (c.replies && c.replies.length > 0) {
+              return { ...c, replies: updateCommentTree(c.replies) };
+            }
+            return c;
+          });
+        };
+
+        setComments(updateCommentTree(comments));
         setReplyTo(null);
         setReplyContents(prev => {
           const newContents = { ...prev };
@@ -158,87 +305,44 @@ export default function CommentSection({ articleId }: CommentSectionProps) {
     }));
   }, []);
 
-  const CommentItem = memo(({
-    comment, 
-    isReply = false,
-    replyTo,
-    replyContents,
-    loading,
-    onReplyToggle,
-    onReplyContentChange,
-    onReplySubmit
-  }: { 
-    comment: Comment, 
-    isReply?: boolean,
-    replyTo: string | null,
-    replyContents: Record<string, string>,
-    loading: boolean,
-    onReplyToggle: (id: string) => void,
-    onReplyContentChange: (id: string, content: string) => void,
-    onReplySubmit: (id: string) => void
-  }) => {
-    const replyContent = replyContents[comment.id] || "";
-    return (
-    <div className={`flex gap-4 ${isReply ? "mt-4 ml-12" : "mt-8"}`}>
-      <Avatar className={isReply ? "h-8 w-8" : "h-10 w-10"}>
-        <AvatarImage src={comment.user.image || ""} />
-        <AvatarFallback>{comment.user.name?.substring(0, 2).toUpperCase() || "VN"}</AvatarFallback>
-      </Avatar>
-      <div className="flex-grow">
-        <div className="bg-gray-50 p-4 rounded-2xl">
-          <p className="text-sm font-bold text-gray-900 mb-1">{comment.user.name}</p>
-          <p className="text-sm text-gray-700 whitespace-pre-wrap">{comment.content}</p>
-        </div>
-        <div className="flex items-center gap-4 mt-2 ml-2">
-          <span className="text-xs text-gray-400">
-            {new Date(comment.createdAt).toLocaleString('vi-VN')}
-          </span>
-          {!isReply && (
-            <button 
-              onClick={() => onReplyToggle(comment.id)}
-              className="text-xs font-bold text-gray-500 hover:text-red-600 flex items-center gap-1"
-            >
-              <Reply size={12} />
-              Trả lời
-            </button>
-          )}
-        </div>
+  const handleReactionAdd = useCallback(async (commentId: string, emoji: string) => {
+    if (!session) {
+      toast.error("Vui lòng đăng nhập để thả react");
+      return;
+    }
 
-        {replyTo === comment.id && (
-          <div className="mt-4 ml-2 space-y-3">
-            <Textarea
-              placeholder="Viết câu trả lời..."
-              value={replyContent}
-              onChange={(e) => onReplyContentChange(comment.id, e.target.value)}
-              autoFocus
-              className="min-h-[80px] rounded-xl"
-            />
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={() => onReplyToggle(comment.id)}>Hủy</Button>
-              <Button size="sm" onClick={() => onReplySubmit(comment.id)} disabled={loading}>
-                Gửi trả lời
-              </Button>
-            </div>
-          </div>
-        )}
+    try {
+      const res = await fetch(`/api/articles/${articleId}/comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ commentId, emoji }),
+      });
 
-        {comment.replies && comment.replies.map(reply => (
-          <CommentItem 
-            key={reply.id} 
-            comment={reply} 
-            isReply
-            replyTo={replyTo}
-            replyContents={replyContents}
-            loading={loading}
-            onReplyToggle={onReplyToggle}
-            onReplyContentChange={onReplyContentChange}
-            onReplySubmit={onReplySubmit}
-          />
-        ))}
-      </div>
-    </div>
-    );
-  });
+      if (!res.ok) {
+        throw new Error(`HTTP error! status: ${res.status}`);
+      }
+
+      const data = await res.json();
+
+      // Recursive function để update reactions trong comment tree
+      const updateCommentReactions = (commentList: Comment[]): Comment[] => {
+        return commentList.map(c => {
+          if (c.id === commentId) {
+            return { ...c, reactions: data.reactions };
+          }
+          if (c.replies && c.replies.length > 0) {
+            return { ...c, replies: updateCommentReactions(c.replies) };
+          }
+          return c;
+        });
+      };
+
+      setComments(updateCommentReactions(comments));
+    } catch (error) {
+      console.error("Add reaction error:", error);
+      toast.error("Không thể thêm react");
+    }
+  }, [articleId, comments, session]);
 
   return (
     <section className="mt-12 border-t pt-12 pb-20">
@@ -304,6 +408,7 @@ export default function CommentSection({ articleId }: CommentSectionProps) {
                 onReplyToggle={handleReplyToggle}
                 onReplyContentChange={handleReplyContentChange}
                 onReplySubmit={handleSubmitReply}
+                onReactionAdd={handleReactionAdd}
               />
             ))
           ) : (

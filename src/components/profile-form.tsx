@@ -27,7 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { User, Mail, Lock, Calendar, UserCircle, Phone, MapPin, GraduationCap, Briefcase, Trash2 } from "lucide-react";
+import { User, Mail, Lock, Calendar, UserCircle, Phone, MapPin, GraduationCap, Briefcase, Trash2, Camera } from "lucide-react";
 
 interface ProfileFormProps {
   user: {
@@ -47,22 +47,39 @@ interface ProfileFormProps {
 export function ProfileForm({ user }: ProfileFormProps) {
   const [loading, setLoading] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [imagePreview, setImagePreview] = useState<string | null>(user.image || null);
   const router = useRouter();
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   async function handleUpdateProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
 
-    const formData = new FormData(event.currentTarget);
-    const result = await updateProfile(formData);
+    try {
+      const formData = new FormData(event.currentTarget);
+      const result = await updateProfile(formData);
 
-    setLoading(false);
-
-    if (result.error) {
-      toast.error(result.error);
-    } else {
-      toast.success(result.success);
-      router.refresh();
+      if (result.error) {
+        toast.error(result.error);
+      } else {
+        toast.success(result.success);
+        router.refresh();
+      }
+    } catch (error: any) {
+      console.error("Profile update error:", error);
+      toast.error("Có lỗi xảy ra: " + (error.message || "Không thể kết nối đến máy chủ"));
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -116,23 +133,70 @@ export function ProfileForm({ user }: ProfileFormProps) {
             {/* Ảnh đại diện */}
             <div className="flex flex-col sm:flex-row items-center gap-6 pb-4">
               <Avatar className="h-24 w-24 border-2 border-gray-100">
-                <AvatarImage src={user.image || ""} alt={user.name || "User"} />
+                <AvatarImage src={imagePreview || ""} alt={user.name || "User"} />
                 <AvatarFallback className="text-2xl bg-red-50 text-red-600 font-bold">
                   {user.name?.substring(0, 2).toUpperCase() || "VN"}
                 </AvatarFallback>
               </Avatar>
               <div className="flex-grow space-y-2 w-full">
-                <Label htmlFor="image" className="font-bold">Ảnh đại diện</Label>
-                <div className="flex gap-2">
+                <Label htmlFor="imageFile" className="font-bold">Ảnh đại diện</Label>
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      id="imageFile"
+                      name="imageFile"
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageChange}
+                      className="hidden"
+                    />
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => document.getElementById('imageFile')?.click()}
+                      className="flex items-center gap-2 border-red-200 text-red-600 hover:bg-red-50"
+                    >
+                      <Camera className="h-4 w-4" />
+                      Tải ảnh từ thiết bị
+                    </Button>
+                    
+                    {imagePreview !== user.image && (
+                      <Button 
+                        type="button" 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => {
+                          setImagePreview(user.image || null);
+                          const fileInput = document.getElementById('imageFile') as HTMLInputElement;
+                          if (fileInput) fileInput.value = '';
+                        }}
+                        className="text-gray-500 hover:text-red-600"
+                      >
+                        Khôi phục
+                      </Button>
+                    )}
+                  </div>
+                  
+                  <div className="relative">
+                    <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t border-gray-200"></span>
+                    </div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                      <span className="bg-white px-2 text-gray-400">Hoặc sử dụng URL</span>
+                    </div>
+                  </div>
+
                   <Input
                     id="image"
                     name="image"
                     defaultValue={user.image || ""}
                     placeholder="Dán URL ảnh đại diện tại đây..."
-                    className="flex-grow"
+                    className="flex-grow text-xs h-8"
+                    onChange={(e) => setImagePreview(e.target.value)}
                   />
                 </div>
-                <p className="text-xs text-gray-500 italic">Hỗ trợ các định dạng JPG, PNG hoặc URL ảnh từ các nguồn uy tín.</p>
+                <p className="text-[10px] text-gray-400 italic">Dung lượng tối đa 5MB. Hỗ trợ JPG, PNG, WEBP.</p>
               </div>
             </div>
 
