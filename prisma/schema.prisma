@@ -20,6 +20,8 @@ model User {
   address       String?
   education     String?
   occupation    String?
+  role          String    @default("USER")
+  isLocked      Boolean   @default(false)
   accounts      Account[]
   sessions      Session[]
   comments      Comment[]
@@ -85,10 +87,11 @@ model VerificationToken {
 }
 
 model Category {
-  id       String    @id @default(cuid())
-  name     String
-  slug     String    @unique
-  articles Article[]
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  published Boolean   @default(true)
+  articles  Article[]
 }
 
 model Article {
@@ -132,6 +135,7 @@ model Comment {
   replies   Comment[] @relation("CommentReplies")
   
   reactions String?   @db.Text // JSON format: { "👍": { "users": ["userId1", "userId2"] }, ... }
+  reports   String?   @db.Text // JSON format: [ { "userId": "...", "reason": "...", "details": "...", "createdAt": "..." } ]
 }
 
 model Like {

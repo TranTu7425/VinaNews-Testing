@@ -360,7 +360,7 @@ export async function fetchAndSaveRSS() {
           console.error(`DB Error saving article: ${item.title}`, dbError)
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error(`Error fetching RSS from ${feedConfig.url}:`, error.message)
     }
   }

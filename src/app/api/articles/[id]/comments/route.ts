@@ -3,9 +3,10 @@ import { authOptions } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { createNotification } from "@/app/actions/notifications";
+import { moderateComment } from "@/lib/moderation";
 
 // Helper to recursively fetch nested replies with reactions
-async function fetchCommentWithReplies(commentId: string): Promise<any> {
+async function fetchCommentWithReplies(commentId: string, currentUserId?: string): Promise<any> {
   const comment = await prisma.comment.findUnique({
     where: { id: commentId },
     include: {
@@ -20,6 +21,18 @@ async function fetchCommentWithReplies(commentId: string): Promise<any> {
   });
 
   if (!comment) return null;
+
+  // Filter out comments reported by the current user
+  if (currentUserId && comment.reports) {
+    try {
+      const reports = JSON.parse(comment.reports);
+      if (Array.isArray(reports) && reports.some((r: any) => r.userId === currentUserId)) {
+        return null;
+      }
+    } catch (e) {
+      console.error("Error parsing reports for comment:", comment.id, e);
+    }
+  }
 
   // Parse reactions if they exist
   const reactions = comment.reactions ? JSON.parse(comment.reactions) : null;
@@ -42,7 +55,7 @@ async function fetchCommentWithReplies(commentId: string): Promise<any> {
   });
 
   const nestedReplies = await Promise.all(
-    replies.map(reply => fetchCommentWithReplies(reply.id))
+    replies.map(reply => fetchCommentWithReplies(reply.id, currentUserId))
   );
 
   return {
@@ -58,6 +71,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
+  const session = await getServerSession(authOptions);
+  const currentUserId = (session?.user as any)?.id;
 
   try {
     const topLevelComments = await prisma.comment.findMany({
@@ -72,10 +87,10 @@ export async function GET(
 
     // Fetch each comment with all nested replies recursively
     const comments = await Promise.all(
-      topLevelComments.map(comment => fetchCommentWithReplies(comment.id))
+      topLevelComments.map(comment => fetchCommentWithReplies(comment.id, currentUserId))
     );
 
-    return NextResponse.json(comments);
+    return NextResponse.json(comments.filter(Boolean));
   } catch (error) {
     console.error("Fetch comments error:", error);
     return NextResponse.json({ error: "Failed to fetch comments" }, { status: 500 });
@@ -152,6 +167,15 @@ export async function POST(
     // Handle regular comments
     if (!content || content.trim() === "") {
       return NextResponse.json({ error: "Content is required" }, { status: 400 });
+    }
+
+    // Moderate content
+    const check = moderateComment(content);
+    if (!check.approved) {
+      return NextResponse.json(
+        { error: `Bình luận không phù hợp: ${check.reason}` },
+        { status: 400 }
+      );
     }
 
     const comment = await prisma.comment.create({

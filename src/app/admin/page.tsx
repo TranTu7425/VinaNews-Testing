@@ -127,13 +127,6 @@ export default async function AdminPage() {
                 icon={<Newspaper className="h-5 w-5" />} 
                 color="text-red-600 bg-red-50"
               />
-              <QuickActionLink 
-                href="/admin/settings" 
-                label="Cấu hình hệ thống" 
-                icon={<Settings className="h-5 w-5" />} 
-                color="text-gray-600 bg-gray-50"
-                disabled
-              />
             </div>
           </div>
 
@@ -171,18 +164,7 @@ function StatsCard({ title, value, icon, color, href }: { title: string, value: 
   return href ? <Link href={href}>{content}</Link> : content;
 }
 
-function QuickActionLink({ href, label, icon, color, disabled }: { href: string, label: string, icon: React.ReactNode, color: string, disabled?: boolean }) {
-  if (disabled) {
-    return (
-      <div className="flex items-center gap-4 p-4 rounded-xl border border-gray-100 bg-gray-50/50 grayscale opacity-60 cursor-not-allowed">
-        <div className={`p-2.5 rounded-lg ${color}`}>
-          {icon}
-        </div>
-        <span className="text-sm font-bold text-gray-400">{label}</span>
-      </div>
-    )
-  }
-
+function QuickActionLink({ href, label, icon, color }: { href: string, label: string, icon: React.ReactNode, color: string }) {
   return (
     <Link href={href} className="flex items-center gap-4 p-4 rounded-xl border border-gray-100 hover:border-red-200 hover:bg-red-50/30 transition-all group">
       <div className={`p-2.5 rounded-lg transition-transform group-hover:scale-110 ${color}`}>
@@ -190,11 +172,5 @@ function QuickActionLink({ href, label, icon, color, disabled }: { href: string,
       </div>
       <span className="text-sm font-bold text-gray-700 transition-colors group-hover:text-red-600">{label}</span>
     </Link>
-  )
-}
-
-function Settings({ className }: { className?: string }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
   )
 }

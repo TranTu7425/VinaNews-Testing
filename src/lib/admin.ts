@@ -7,3 +7,11 @@ export function isAdminEmail(email?: string | null) {
   if (!email) return false
   return ADMIN_EMAILS.includes(email.toLowerCase())
 }
+
+export function isAdminUser(session: any) {
+  if (!session?.user) return false;
+  return (
+    isAdminEmail(session.user.email) ||
+    session.user.role === "ADMIN"
+  );
+}

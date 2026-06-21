@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import bcrypt from "bcrypt"
+import { isAdminEmail } from "@/lib/admin"
 
 export async function POST(req: Request) {
   try {
@@ -30,7 +31,8 @@ export async function POST(req: Request) {
       data: {
         name,
         email,
-        password: hashedPassword
+        password: hashedPassword,
+        role: isAdminEmail(email) ? "ADMIN" : "USER"
       }
     })
 

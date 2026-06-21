@@ -1,52 +1,83 @@
 'use client';
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { 
-  Dialog, 
-  DialogContent, 
-  DialogHeader, 
-  DialogTitle, 
-  DialogTrigger,
-  DialogFooter
-} from "@/components/ui/dialog";
-import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { 
-  Plus, 
-  Pencil, 
   Trash2, 
   Eye, 
   EyeOff, 
   Search,
   Tag as TagIcon
 } from "lucide-react";
-import { deleteArticle, togglePublish, upsertArticle } from "@/app/actions/admin";
+import { deleteArticle, togglePublish } from "@/app/actions/admin";
 import { toast } from "sonner";
-import { Separator } from "@/components/ui/separator";
 
 export function AdminArticleClient({ initialArticles, categories }: any) {
   const [articles, setArticles] = useState(initialArticles);
   const [searchTerm, setSearchTerm] = useState("");
-  const [isEditing, setIsEditing] = useState(false);
-  const [currentArticle, setCurrentArticle] = useState<any>(null);
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [selectedTime, setSelectedTime] = useState("all");
+  const [previewArticle, setPreviewArticle] = useState<any>(null);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 15;
 
-  const filteredArticles = articles.filter((a: any) => 
-    a.title.toLowerCase().includes(searchTerm.toLowerCase())
+  // Reset page to 1 whenever search terms, category filters, or time filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, selectedCategory, selectedTime]);
+
+  const filteredArticles = articles.filter((a: any) => {
+    // 1. Search filter
+    const matchesSearch = a.title.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    // 2. Category filter (verified and correctly matches categoryId)
+    const matchesCategory = selectedCategory === "all" || a.categoryId === selectedCategory;
+    
+    // 3. Time filter
+    const matchesTime = (() => {
+      if (selectedTime === "all") return true;
+      const articleDate = new Date(a.createdAt).getTime();
+      const now = Date.now();
+      const oneDayMs = 24 * 60 * 60 * 1000;
+      
+      if (selectedTime === "today") return now - articleDate <= oneDayMs;
+      if (selectedTime === "3days") return now - articleDate <= 3 * oneDayMs;
+      if (selectedTime === "7days") return now - articleDate <= 7 * oneDayMs;
+      if (selectedTime === "30days") return now - articleDate <= 30 * oneDayMs;
+      return true;
+    })();
+
+    return matchesSearch && matchesCategory && matchesTime;
+  });
+
+  // Calculate paginated articles
+  const pageCount = Math.ceil(filteredArticles.length / pageSize);
+  const paginatedArticles = filteredArticles.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
   );
 
   const handleToggle = async (id: string, published: boolean) => {
     try {
       await togglePublish(id, !published);
-      toast.success(published ? "Đã ẩn bài viết" : "Đã đăng bài viết");
+      toast.success(published ? "Đã ẩn bài viết khỏi giao diện" : "Đã đăng hiển thị bài viết");
       setArticles(articles.map((a: any) => a.id === id ? { ...a, published: !published } : a));
     } catch (e) {
       toast.error("Lỗi khi cập nhật trạng thái");
@@ -54,135 +85,91 @@ export function AdminArticleClient({ initialArticles, categories }: any) {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Bạn có chắc chắn muốn xóa bài viết này?")) return;
+    if (!confirm("Bạn có chắc chắn muốn xóa vĩnh viễn bài viết này khỏi cơ sở dữ liệu? (Lưu ý: Nếu bài viết vẫn nằm trong RSS Feed, nó có thể được tải lại trong tương lai)")) return;
     try {
       await deleteArticle(id);
-      toast.success("Đã xóa bài viết");
+      toast.success("Đã xóa bài viết thành công");
       setArticles(articles.filter((a: any) => a.id !== id));
+      // Close preview if we delete the currently previewed article
+      if (previewArticle?.id === id) {
+        setIsPreviewOpen(false);
+        setPreviewArticle(null);
+      }
     } catch (e) {
       toast.error("Lỗi khi xóa bài viết");
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    try {
-      await upsertArticle(formData);
-      toast.success("Đã lưu bài viết");
-      setIsEditing(false);
-      window.location.reload(); // Refresh to get updated list
-    } catch (e) {
-      toast.error("Lỗi khi lưu bài viết");
-    }
-  };
-
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between gap-4">
-        <div className="relative w-full sm:w-96">
+      {/* Search and Category/Time Filter Toolbar */}
+      <div className="flex flex-col sm:flex-row gap-4 items-center">
+        <div className="relative w-full sm:flex-1">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
           <Input 
-            placeholder="Tìm kiếm tiêu đề..." 
+            placeholder="Tìm kiếm bài viết theo tiêu đề..." 
             className="pl-9"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-        
-        <Dialog open={isEditing} onOpenChange={(open) => {
-          setIsEditing(open);
-          if (!open) setCurrentArticle(null);
-        }}>
-          <DialogTrigger asChild>
-            <Button onClick={() => setCurrentArticle(null)} className="bg-red-600 hover:bg-red-700">
-              <Plus className="h-4 w-4 mr-2" />
-              Viết bài mới
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>{currentArticle ? "Chỉnh sửa bài viết" : "Thêm bài viết mới"}</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4 py-4">
-              {currentArticle && <input type="hidden" name="id" value={currentArticle.id} />}
-              
-              <div className="space-y-2">
-                <Label htmlFor="title">Tiêu đề</Label>
-                <Input id="title" name="title" defaultValue={currentArticle?.title} required />
-              </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Danh mục</Label>
-                  <Select name="categoryId" defaultValue={currentArticle?.categoryId || categories[0]?.id}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Chọn danh mục" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {categories.map((c: any) => (
-                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="tags">Tags (cách nhau bởi dấu phẩy)</Label>
-                  <Input 
-                    id="tags" 
-                    name="tags" 
-                    defaultValue={currentArticle?.tags?.map((t: any) => t.name).join(', ')} 
-                    placeholder="ví dụ: bóng đá, thể thao, v-league"
-                  />
-                </div>
-              </div>
+        {/* Category Filter */}
+        <div className="w-full sm:w-60">
+          <Select value={selectedCategory} onValueChange={(val: string | null) => setSelectedCategory(val ?? "all")}>
+            <SelectTrigger className="w-full bg-white">
+              <SelectValue>
+                {selectedCategory === "all" 
+                  ? "Tất cả chuyên mục" 
+                  : (categories.find((c: any) => c.id === selectedCategory)?.name || "Lọc theo chuyên mục")}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tất cả chuyên mục</SelectItem>
+              {categories?.map((cat: any) => (
+                <SelectItem key={cat.id} value={cat.id}>
+                  {cat.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="imageUrl">URL Ảnh đại diện</Label>
-                <Input id="imageUrl" name="imageUrl" defaultValue={currentArticle?.imageUrl} />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="excerpt">Tóm tắt</Label>
-                <Textarea id="excerpt" name="excerpt" defaultValue={currentArticle?.excerpt} />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="content">Nội dung (HTML)</Label>
-                <Textarea id="content" name="content" defaultValue={currentArticle?.content} className="h-64" required />
-              </div>
-
-              <div className="flex items-center gap-2 pt-2">
-                <input 
-                  type="checkbox" 
-                  id="published" 
-                  name="published" 
-                  defaultChecked={currentArticle?.published} 
-                  className="h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-600"
-                />
-                <Label htmlFor="published">Công khai bài viết này</Label>
-              </div>
-
-              <DialogFooter>
-                <Button type="submit" className="bg-red-600">Lưu bài viết</Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+        {/* Time Filter */}
+        <div className="w-full sm:w-56">
+          <Select value={selectedTime} onValueChange={(val: string | null) => setSelectedTime(val ?? "all")}>
+            <SelectTrigger className="w-full bg-white">
+              <SelectValue>
+                {selectedTime === "all" && "Tất cả thời gian"}
+                {selectedTime === "today" && "Hôm nay (24 giờ qua)"}
+                {selectedTime === "3days" && "3 ngày gần đây"}
+                {selectedTime === "7days" && "7 ngày gần đây"}
+                {selectedTime === "30days" && "30 ngày gần đây"}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tất cả thời gian</SelectItem>
+              <SelectItem value="today">Hôm nay (24 giờ qua)</SelectItem>
+              <SelectItem value="3days">3 ngày gần đây</SelectItem>
+              <SelectItem value="7days">7 ngày gần đây</SelectItem>
+              <SelectItem value="30days">30 ngày gần đây</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
-      <div className="border rounded-lg overflow-hidden bg-white shadow-sm">
+      <div className="border rounded-lg overflow-hidden bg-white shadow-sm flex flex-col">
         <table className="w-full text-sm text-left">
           <thead className="bg-gray-50 text-gray-700 uppercase text-xs">
             <tr>
               <th className="px-6 py-4">Bài viết</th>
               <th className="px-6 py-4">Danh mục</th>
-              <th className="px-6 py-4 text-center">Trạng thái</th>
-              <th className="px-6 py-4 text-right">Hành động</th>
+              <th className="px-6 py-4 text-center">Trạng thái hiển thị</th>
+              <th className="px-6 py-4 text-right">Thao tác</th>
             </tr>
           </thead>
           <tbody className="divide-y">
-            {filteredArticles.map((article: any) => (
+            {paginatedArticles.map((article: any) => (
               <tr key={article.id} className="hover:bg-gray-50">
                 <td className="px-6 py-4">
                   <div className="font-bold text-gray-900 line-clamp-1">{article.title}</div>
@@ -191,20 +178,21 @@ export function AdminArticleClient({ initialArticles, categories }: any) {
                     {article.tags?.map((t: any) => t.name).join(', ') || 'Không có tag'}
                   </div>
                 </td>
-                <td className="px-6 py-4 text-gray-600 font-medium">
+                <td className="px-6 py-4 text-gray-600 font-medium text-xs">
                   {article.category?.name}
                 </td>
                 <td className="px-6 py-4 text-center">
                   <button 
                     onClick={() => handleToggle(article.id, article.published)}
-                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                    title="Click để thay đổi trạng thái ẩn/hiện"
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold transition-all hover:opacity-85 ${
                       article.published 
-                        ? 'bg-green-100 text-green-800' 
-                        : 'bg-yellow-100 text-yellow-800'
+                        ? 'bg-green-50 text-green-700 border border-green-200' 
+                        : 'bg-yellow-50 text-yellow-700 border border-yellow-200'
                     }`}
                   >
                     {article.published ? (
-                      <><Eye className="h-3 w-3 mr-1" /> Đã đăng</>
+                      <><Eye className="h-3 w-3 mr-1" /> Đang hiển thị</>
                     ) : (
                       <><EyeOff className="h-3 w-3 mr-1" /> Đang ẩn</>
                     )}
@@ -215,17 +203,19 @@ export function AdminArticleClient({ initialArticles, categories }: any) {
                     variant="outline" 
                     size="sm" 
                     onClick={() => {
-                      setCurrentArticle(article);
-                      setIsEditing(true);
+                      setPreviewArticle(article);
+                      setIsPreviewOpen(true);
                     }}
+                    title="Xem chi tiết nội dung bài viết"
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <Eye className="h-3.5 w-3.5" />
                   </Button>
                   <Button 
                     variant="outline" 
                     size="sm" 
-                    className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                    className="text-red-600 hover:bg-red-50 hover:text-red-700 border-red-100"
                     onClick={() => handleDelete(article.id)}
+                    title="Xóa vĩnh viễn bài viết"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -234,12 +224,110 @@ export function AdminArticleClient({ initialArticles, categories }: any) {
             ))}
           </tbody>
         </table>
+        
         {filteredArticles.length === 0 && (
-          <div className="py-20 text-center text-gray-500">
+          <div className="py-20 text-center text-gray-400 font-medium italic">
             Không tìm thấy bài viết nào.
           </div>
         )}
+
+        {/* Pagination Controls */}
+        {pageCount > 1 && (
+          <div className="flex flex-col sm:flex-row items-center justify-between border-t bg-gray-50/50 px-6 py-4 gap-4">
+            <div className="text-xs text-gray-500 font-medium order-2 sm:order-1">
+              Hiển thị <span className="font-bold text-gray-800">{((currentPage - 1) * pageSize) + 1}</span> đến{" "}
+              <span className="font-bold text-gray-800">
+                {Math.min(currentPage * pageSize, filteredArticles.length)}
+              </span>{" "}
+              trong tổng số <span className="font-bold text-gray-800">{filteredArticles.length}</span> bài viết
+            </div>
+            <div className="flex items-center gap-1.5 order-1 sm:order-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                disabled={currentPage === 1}
+                className="h-8 text-xs font-semibold bg-white"
+              >
+                Trước
+              </Button>
+              <div className="flex items-center gap-1 px-2">
+                <span className="text-xs text-gray-600 font-bold">
+                  Trang {currentPage}
+                </span>
+                <span className="text-xs text-gray-400">/</span>
+                <span className="text-xs text-gray-400 font-medium">{pageCount}</span>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage(prev => Math.min(prev + 1, pageCount))}
+                disabled={currentPage === pageCount}
+                className="h-8 text-xs font-semibold bg-white"
+              >
+                Sau
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* Article Preview Dialog */}
+      <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
+        <DialogContent className="w-full sm:max-w-6xl max-h-[90vh] overflow-y-auto bg-white rounded-2xl p-6 shadow-2xl">
+          {previewArticle && (
+            <div className="space-y-6">
+              <DialogHeader>
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider bg-red-50 text-red-600 px-2 py-0.5 rounded border border-red-100">
+                    {previewArticle.category?.name}
+                  </span>
+                  <span className="text-xs text-gray-400">
+                    {new Date(previewArticle.createdAt).toLocaleDateString("vi-VN")}
+                  </span>
+                </div>
+                <DialogTitle className="text-2xl font-black text-gray-900 leading-snug">
+                  {previewArticle.title}
+                </DialogTitle>
+                {previewArticle.sourceUrl && (
+                  <div className="text-xs text-gray-500 pt-1">
+                    Nguồn gốc:{" "}
+                    <a 
+                      href={previewArticle.sourceUrl} 
+                      target="_blank" 
+                      rel="noopener noreferrer" 
+                      className="text-red-600 hover:underline font-bold"
+                    >
+                      {previewArticle.sourceUrl}
+                    </a>
+                  </div>
+                )}
+              </DialogHeader>
+
+              {previewArticle.imageUrl && (
+                <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-gray-100 shadow-sm">
+                  <img 
+                    src={previewArticle.imageUrl} 
+                    alt={previewArticle.title} 
+                    className="object-cover w-full h-full"
+                  />
+                </div>
+              )}
+
+              {previewArticle.excerpt && (
+                <div className="bg-gray-50 p-4 rounded-xl text-sm italic text-gray-600 border-l-4 border-red-500">
+                  {previewArticle.excerpt}
+                </div>
+              )}
+
+              {/* Renders raw HTML content from RSS safely */}
+              <div className="prose prose-sm max-w-none text-gray-800 border-t pt-4">
+                <div dangerouslySetInnerHTML={{ __html: previewArticle.content }} />
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,30 +1,55 @@
 import { prisma } from "@/lib/prisma"
 import Link from "next/link"
-import { Search, Calendar, Tag, ChevronRight } from "lucide-react"
+import { Search, Calendar, ChevronRight } from "lucide-react"
 import { decodeHTMLEntities } from "@/lib/utils"
+import SearchFilters from "@/components/SearchFilters"
 
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string }>
+  searchParams: Promise<{ q?: string; category?: string; time?: string }>
 }) {
   const resolvedSearchParams = await searchParams;
   const query = resolvedSearchParams.q || ""
   const categorySlug = resolvedSearchParams.category || ""
+  const timeParam = resolvedSearchParams.time || "all"
 
-  const articles = await prisma.article.findMany({
-    where: {
-      published: true,
-      OR: [
-        { title: { contains: query, mode: 'insensitive' } },
-        { excerpt: { contains: query, mode: 'insensitive' } },
-        { content: { contains: query, mode: 'insensitive' } },
-      ],
-      ...(categorySlug ? { category: { slug: categorySlug } } : {})
-    },
-    include: { category: true },
-    orderBy: { createdAt: 'desc' }
-  })
+  // Date filter logic
+  let dateFilter = undefined
+  if (timeParam !== "all") {
+    const now = new Date()
+    if (timeParam === "today") {
+      dateFilter = { gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) }
+    } else if (timeParam === "3days") {
+      dateFilter = { gte: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000) }
+    } else if (timeParam === "7days") {
+      dateFilter = { gte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) }
+    } else if (timeParam === "30days") {
+      dateFilter = { gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) }
+    }
+  }
+
+  // Fetch articles and categories in parallel
+  const [articles, categories] = await Promise.all([
+    prisma.article.findMany({
+      where: {
+        published: true,
+        OR: [
+          { title: { contains: query, mode: 'insensitive' } },
+          { excerpt: { contains: query, mode: 'insensitive' } },
+          { content: { contains: query, mode: 'insensitive' } },
+        ],
+        ...(categorySlug ? { category: { slug: categorySlug } } : {}),
+        ...(dateFilter ? { createdAt: dateFilter } : {})
+      },
+      include: { category: true },
+      orderBy: { createdAt: 'desc' }
+    }),
+    prisma.category.findMany({
+      where: { published: true },
+      orderBy: { name: 'asc' }
+    })
+  ])
 
   return (
     <div className="bg-gray-50 min-h-screen pb-20">
@@ -41,30 +66,25 @@ export default async function SearchPage({
             KẾT QUẢ TÌM KIẾM
           </h1>
           <p className="mt-2 text-gray-600">
-            Tìm thấy <span className="font-bold text-red-600">{articles.length}</span> kết quả cho từ khóa <span className="font-bold">"{query}"</span>
+            {query ? (
+              <>Tìm thấy <span className="font-bold text-red-600">{articles.length}</span> kết quả cho từ khóa <span className="font-bold">"{query}"</span></>
+            ) : (
+              <>Tìm thấy <span className="font-bold text-red-600">{articles.length}</span> kết quả</>
+            )}
           </p>
         </div>
       </div>
 
       <div className="container mx-auto px-4 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-          {/* Sidebar lọc (Tùy chọn) */}
-          <div className="lg:col-span-1 space-y-6">
-            <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-              <h3 className="font-bold text-gray-900 mb-4 flex items-center gap-2">
-                <Tag size={18} className="text-red-600" />
-                Lọc theo chuyên mục
-              </h3>
-              <div className="space-y-2">
-                <Link 
-                  href={`/search?q=${query}`}
-                  className={`block px-3 py-2 rounded-lg text-sm transition-colors ${!categorySlug ? 'bg-red-50 text-red-600 font-bold' : 'text-gray-600 hover:bg-gray-50'}`}
-                >
-                  Tất cả chuyên mục
-                </Link>
-                {/* Ở đây có thể fetch thêm danh sách categories để hiển thị */}
-              </div>
-            </div>
+          {/* Sidebar lọc */}
+          <div className="lg:col-span-1">
+            <SearchFilters 
+              categories={categories}
+              categorySlug={categorySlug}
+              timeParam={timeParam}
+              query={query}
+            />
           </div>
 
           {/* Danh sách bài viết */}

@@ -1,14 +1,15 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/auth";
-import { isAdminEmail } from "@/lib/admin";
+import { isAdminUser } from "@/lib/admin";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { 
-  LayoutDashboard, 
-  Newspaper, 
-  Users, 
-  MessageSquare, 
-  Settings, 
+import {
+  LayoutDashboard,
+  Newspaper,
+  FolderOpen,
+  Users,
+  MessageSquare,
+
   ChevronLeft,
   ChevronRight,
   LogOut,
@@ -23,16 +24,17 @@ export default async function AdminLayout({
 }) {
   const session = await getServerSession(authOptions);
 
-  if (!isAdminEmail(session?.user?.email)) {
+  if (!isAdminUser(session)) {
     redirect("/");
   }
 
   const menuItems = [
     { label: "Tổng quan", icon: <LayoutDashboard className="h-5 w-5" />, href: "/admin" },
     { label: "Bài viết", icon: <Newspaper className="h-5 w-5" />, href: "/admin/articles" },
+    { label: "Danh mục", icon: <FolderOpen className="h-5 w-5" />, href: "/admin/categories" },
     { label: "Bình luận", icon: <MessageSquare className="h-5 w-5" />, href: "/admin/comments" },
     { label: "Người dùng", icon: <Users className="h-5 w-5" />, href: "/admin/users" },
-    { label: "Cấu hình", icon: <Settings className="h-5 w-5" />, href: "/admin/settings" },
+
   ];
 
   return (
@@ -50,7 +52,7 @@ export default async function AdminLayout({
 
           <div className="flex-1 overflow-y-auto py-6">
             <div className="px-4 mb-4">
-              <p className="px-4 text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-2">Thực đơn chính</p>
+              <p className="px-4 text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-2">Menu</p>
               <ul className="space-y-1">
                 {menuItems.map((item) => (
                   <li key={item.href}>

@@ -65,12 +65,7 @@ export default function UserMenu({ user, isAdmin = false }: UserMenuProps) {
               <span>Lịch sử đọc</span>
             </Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link href="/following" className="flex items-center gap-3">
-              <Heart size={16} />
-              <span>Danh mục yêu thích</span>
-            </Link>
-          </DropdownMenuItem>
+
           {isAdmin && (
             <DropdownMenuItem asChild>
               <Link href="/admin" className="flex items-center gap-3">

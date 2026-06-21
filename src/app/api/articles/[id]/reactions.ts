@@ -10,8 +10,9 @@ export async function POST(
 ) {
   const { id } = await params;
   const session = await getServerSession(authOptions);
+  const userId = (session?.user as any)?.id;
 
-  if (!session?.user?.id) {
+  if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -42,7 +43,7 @@ export async function POST(
       reactions[emoji] = { users: [] };
     }
 
-    const userIndex = reactions[emoji].users.indexOf(session.user.id);
+    const userIndex = reactions[emoji].users.indexOf(userId);
 
     if (userIndex > -1) {
       // Remove reaction
@@ -52,7 +53,7 @@ export async function POST(
       }
     } else {
       // Add reaction
-      reactions[emoji].users.push(session.user.id);
+      reactions[emoji].users.push(userId);
     }
 
     // Update comment with new reactions
@@ -70,7 +71,7 @@ export async function POST(
       formattedReactions[emojiKey] = {
         emoji: emojiKey,
         count: data.users.length,
-        userReacted: data.users.includes(session.user.id),
+        userReacted: data.users.includes(userId),
       };
     });
 

@@ -8,12 +8,13 @@ import UserMenu from "@/components/UserMenu"
 import SearchInput from "@/components/SearchInput"
 import NotificationBell from "@/components/NotificationBell"
 import { Suspense } from "react"
-import { isAdminEmail } from "@/lib/admin"
+import { isAdminUser } from "@/lib/admin"
 
 export default async function Navbar() {
   const session = await getServerSession(authOptions)
-  const isAdmin = isAdminEmail(session?.user?.email)
+  const isAdmin = isAdminUser(session)
   const categories = await prisma.category.findMany({
+    where: { published: true },
     take: 12,
     orderBy: {
       articles: {

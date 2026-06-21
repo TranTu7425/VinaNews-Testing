@@ -31,6 +31,14 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin }: RegisterFor
       return
     }
 
+    // Password strength validation: at least 8 chars, uppercase, lowercase, number, special char
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\w\s]).{8,}$/
+    if (!passwordRegex.test(password)) {
+      setError("Mật khẩu phải có ít nhất 8 ký tự, bao gồm chữ in hoa, chữ in thường, số và ký tự đặc biệt")
+      setLoading(false)
+      return
+    }
+
     try {
       const res = await fetch("/api/register", {
         method: "POST",

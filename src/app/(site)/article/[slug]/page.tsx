@@ -6,6 +6,7 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/auth"
 import LikeSaveButtons from "@/components/LikeSaveButtons"
 import CommentSection from "@/components/CommentSection"
+import AISummary from "@/components/AISummary"
 import { Calendar, User, Clock, ChevronRight } from "lucide-react"
 import { decodeHTMLEntities } from "@/lib/utils"
 
@@ -157,6 +158,9 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
           </figure>
         )}
       </header>
+
+      {/* AI Summary */}
+      <AISummary articleId={article.id} />
 
       {/* Content */}
       <div className="prose prose-lg max-w-none mb-12 prose-headings:font-black prose-a:text-red-600 prose-img:rounded-2xl prose-p:leading-relaxed text-gray-800">

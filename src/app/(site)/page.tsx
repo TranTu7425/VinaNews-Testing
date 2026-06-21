@@ -17,6 +17,7 @@ export default async function Home() {
   // 2. Fetch các danh mục quan trọng để hiển thị theo khối
   const categoriesWithArticles = await prisma.category.findMany({
     where: {
+      published: true,
       articles: {
         some: { published: true }
       }
@@ -149,27 +150,7 @@ export default async function Home() {
         ))}
       </div>
 
-      {/* 3. Newsletter & Footer Call to Action */}
-      <section className="relative overflow-hidden bg-gray-900 rounded-3xl p-10 md:p-20 text-white mb-20">
-        <div className="absolute top-0 right-0 -mt-20 -mr-20 w-96 h-96 bg-red-600/20 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 -mb-20 -ml-20 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl" />
-        
-        <div className="relative z-10 max-w-2xl mx-auto text-center">
-          <h2 className="text-3xl md:text-5xl font-black mb-6 tracking-tighter italic">Đừng bỏ lỡ bất kỳ tin tức nào!</h2>
-          <p className="text-gray-400 mb-10 text-lg font-medium">Nhận các bản tin quan trọng nhất được gửi trực tiếp đến hộp thư của bạn hàng ngày.</p>
-          <form className="flex flex-col sm:flex-row gap-4">
-            <input 
-              type="email" 
-              placeholder="Email của bạn..." 
-              className="flex-grow h-14 rounded-2xl px-6 bg-white/10 border border-white/20 text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-red-600 transition-all"
-            />
-            <button className="h-14 px-10 bg-red-600 text-white font-black rounded-2xl hover:bg-red-700 transition-all uppercase tracking-widest text-sm">
-              Đăng ký ngay
-            </button>
-          </form>
-          <p className="mt-6 text-[10px] text-gray-500 font-bold uppercase tracking-[0.2em]">Cam kết không spam • Hủy đăng ký bất cứ lúc nào</p>
-        </div>
-      </section>
+
     </div>
   )
 }
